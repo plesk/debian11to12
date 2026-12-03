@@ -20,6 +20,7 @@ class Debian11to12Upgrader(DistUpgrader):
         super().__init__()
 
         self.downgrade_allowed = False
+        self.remove_wireguard_dkms = False
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}(From {self._distro_from}, To {self._distro_to})"
@@ -73,6 +74,12 @@ class Debian11to12Upgrader(DistUpgrader):
         return {
             "Prepare": [
                 actions.HandleConversionStatus(options.status_flag_path, options.completion_flag_path),
+                # Added even when the flag is disabled, because --revert does not get the flags of the conversion
+                actions.RemoveReplacePackages(
+                    {"wireguard-dkms": ""},
+                    os.path.join(options.state_dir, "dist-upgrader-wireguard-dkms.list"),
+                    "remove wireguard-dkms",
+                ),
                 actions.AddFinishSshLoginMessage(new_os),  # Executed at the finish phase only
                 actions.AddInProgressSshLoginMessage(new_os),
                 actions.AddUpgradeSystemdService(os.path.abspath(upgrader_bin_path), options),
@@ -127,7 +134,7 @@ class Debian11to12Upgrader(DistUpgrader):
         if phase is Phase.FINISH:
             return []
 
-        return [
+        checks = [
             actions.AssertMinPleskVersion("18.0.57"),
             actions.AssertPleskInstallerNotInProgress(),
             actions.AssertMinPhpVersion("7.4"),
@@ -135,6 +142,20 @@ class Debian11to12Upgrader(DistUpgrader):
             actions.AssertNotInContainer(),
             actions.AssertGrubInstallDeviceExists(),
         ]
+
+        if not self.remove_wireguard_dkms:
+            checks.append(actions.AssertPackageIsNotInstalled(
+                "wireguard-dkms",
+                description="""The 'wireguard-dkms' package is installed. The dkms of Debian 12 fails on this package when it configures
+\ta new kernel, which breaks the dist-upgrade. The Debian 11 and Debian 12 kernels have WireGuard built in, so the package
+\tis not needed unless the server runs a custom kernel older than 5.6.
+\tTo proceed with the dist-upgrade, remove the package by calling:
+\t- apt-get purge wireguard-dkms
+\tor run the dist-upgrade with the --remove-wireguard-dkms option to remove it automatically.
+""",
+            ))
+
+        return checks
 
     def parse_args(self, args: typing.Sequence[str]) -> None:
         DESC_MESSAGE = f"""Use this upgrader to dist-upgrade an {self._distro_from} server with Plesk to {self._distro_to}. The process consists of the following general stages:
@@ -163,9 +184,14 @@ and attach the feedback archive generated with --prepare-feedback or at least th
         )
         parser.add_argument("--allow-downgrade", action="store_true", dest="downgrade_allowed", default=False,
                             help="Allow packages downgrade. In some cases, apt may downgrade packages to the previous version during the dist-upgrade.")
+        parser.add_argument("--remove-wireguard-dkms", action="store_true", dest="remove_wireguard_dkms", default=False,
+                            help="Remove the wireguard-dkms package before the dist-upgrade. The Debian 12 kernel has WireGuard built in, "
+                            "and the package makes the dkms of Debian 12 fail to configure new kernels during the dist-upgrade. "
+                            "A revert of the dist-upgrade installs the package back.")
         options = parser.parse_args(args)
 
         self.downgrade_allowed = options.downgrade_allowed
+        self.remove_wireguard_dkms = options.remove_wireguard_dkms
 
 
 class Debian11to12Factory(DistUpgraderFactory):
