@@ -111,6 +111,7 @@ class Debian11to12Upgrader(DistUpgrader):
                 actions.InstallPackages([
                     "base-files", "linux-image-amd64", "libc6", "python3", "mariadb-server"
                 ]),
+                actions.InstallSystemdResolvedSplitFromSystemd(),
             ],
             "Reboot": [
                 actions.Reboot(),
@@ -141,6 +142,7 @@ class Debian11to12Upgrader(DistUpgrader):
             actions.AssertDpkgNotLocked(),
             actions.AssertNotInContainer(),
             actions.AssertGrubInstallDeviceExists(),
+            actions.AssertSystemdResolvedHasUpstreamServers(),
         ]
 
         if not self.remove_wireguard_dkms:
