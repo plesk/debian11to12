@@ -74,8 +74,8 @@ To retrieve the latest available version of the tool, please navigate to the "Re
 
 To prepare the latest version of the tool for use, please run the following commands:
 ```shell
-> wget https://github.com/plesk/debian11to12/releases/download/v1.0.7/debian11to12-1.0.7.zip
-> unzip debian11to12-1.0.7.zip
+> wget https://github.com/plesk/debian11to12/releases/download/v1.0.8/debian11to12-1.0.8.zip
+> unzip debian11to12-1.0.8.zip
 > chmod 755 debian11to12
 ```
 
