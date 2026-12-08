@@ -144,6 +144,17 @@ class Debian11to12Upgrader(DistUpgrader):
             actions.AssertNotInContainer(),
             actions.AssertGrubInstallDeviceExists(),
             actions.AssertSystemdResolvedHasUpstreamServers(),
+            actions.AssertAptUpgradePackagesDownloadable(
+                allow_downgrade=self.downgrade_allowed,
+                skip_if_repository_enabled="archive.debian.org/debian-security",
+                description_addition="""
+\tIf the files are under 'debian-security', security support of Debian 11 has ended and the files are
+\tavailable only from the Debian archive. Replace the 'bullseye-security' line in the apt sources with:
+\t- deb http://archive.debian.org/debian-security bullseye-security main contrib non-free
+\tthen run 'apt-get update' and start the dist-upgrade again. The dist-upgrade switches this line
+\tto the Debian 12 repository by itself.
+""",
+            ),
         ]
 
         if not self.remove_wireguard_dkms:
