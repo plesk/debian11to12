@@ -71,6 +71,7 @@ class Debian11to12Upgrader(DistUpgrader):
         phase: Phase
     ) -> typing.Dict[str, typing.List[action.ActiveAction]]:
         new_os = str(self._distro_to)
+        distupgrade_packages_path = os.path.join(options.state_dir, "dist-upgrader-distupgrade-extra-packages.list")
         return {
             "Prepare": [
                 actions.HandleConversionStatus(options.status_flag_path, options.completion_flag_path),
@@ -97,6 +98,7 @@ class Debian11to12Upgrader(DistUpgrader):
                         "revert": actions.ConfigValueReplacer(new_value=None, old_value="0"),
                     },
                 }),
+                actions.AddSystemdResolvedToDistupgradePackages(distupgrade_packages_path),
             ],
             "Switch repositories": [
                 actions.AdoptAptRepositoriesUbuntu([
@@ -112,7 +114,6 @@ class Debian11to12Upgrader(DistUpgrader):
                 actions.InstallPackages([
                     "base-files", "linux-image-amd64", "libc6", "python3", "mariadb-server"
                 ]),
-                actions.InstallSystemdResolvedSplitFromSystemd(),
             ],
             "Reboot": [
                 actions.Reboot(),
@@ -124,7 +125,7 @@ class Debian11to12Upgrader(DistUpgrader):
                 actions.UpdatePleskExtensions(["panel-migrator", "site-import", "docker", "grafana", "ruby"]),
             ],
             "Dist-upgrade": [
-                actions.DoDistupgrade(),
+                actions.DoDistupgrade(distupgrade_packages_path),
             ],
             "Finishing actions": [
                 actions.Reboot(prepare_next_phase=Phase.FINISH, name="reboot and perform finishing actions"),
@@ -143,7 +144,6 @@ class Debian11to12Upgrader(DistUpgrader):
             actions.AssertDpkgNotLocked(),
             actions.AssertNotInContainer(),
             actions.AssertGrubInstallDeviceExists(),
-            actions.AssertSystemdResolvedHasUpstreamServers(),
             actions.AssertAptUpgradePackagesDownloadable(
                 allow_downgrade=self.downgrade_allowed,
                 skip_if_repository_enabled="archive.debian.org/debian-security",
